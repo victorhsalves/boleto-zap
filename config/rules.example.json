@@ -1,0 +1,37 @@
+{
+  "rules": [
+    {
+      "id": "energia-enel",
+      "accountName": "Enel Luz - Casa",
+      "enabled": true,
+      "match": {
+        "subjectContains": ["Fatura Enel", "Boleto Enel"],
+        "fromContains": ["enel.com.br"],
+        "toContains": []
+      },
+      "paymentInfo": "Conta de luz residencial. Vencimento geralmente no dia 10."
+    },
+    {
+      "id": "internet-vivo",
+      "accountName": "Vivo Fibra",
+      "enabled": true,
+      "match": {
+        "subjectContains": ["Sua fatura Vivo"],
+        "fromContains": [],
+        "toContains": ["financeiro@suaempresa.com.br"]
+      },
+      "paymentInfo": "Internet fibra. Preferir PIX na fatura anexada."
+    },
+    {
+      "id": "condominio",
+      "accountName": "Condominio Edificio Aurora",
+      "enabled": true,
+      "match": {
+        "subjectContains": ["Boleto condominio", "Taxa condominial"],
+        "fromContains": ["administradora"],
+        "toContains": []
+      },
+      "paymentInfo": "Boleto mensal do condominio."
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+# Dependencias
+node_modules/
+
+# Segredos e ambiente local
+.env
+.env.local
+.env.*.local
+
+# Credenciais OAuth, tokens e estado interno
+credentials/
+*.pem
+*.p12
+
+# Sessao WhatsApp (Baileys)
+auth_info_baileys/
+auth_info*/
+session/
+sessions/
+
+# Downloads e temporarios
+downloads/
+tmp/
+temp/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Regras locais (use rules.example.json como modelo)
+config/rules.json
+
+# Sistema / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
