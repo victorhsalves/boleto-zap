@@ -39,8 +39,8 @@ function sessionPhoneDigits(sock) {
 }
 
 /**
- * Destino do alerta. No self-send, usa o JID da sessao pareada
- * (evita bad-request por numero/LID divergente do WHATSAPP_NUMBER).
+ * Destino do alerta. No self-send, prefere LID da sessao
+ * (PN @s.whatsapp.net costuma responder bad-request nesta conta).
  */
 async function resolveDestinationJid(sock) {
   const configured = String(config.whatsapp.number || '').replace(/\D/g, '');
@@ -48,22 +48,27 @@ async function resolveDestinationJid(sock) {
   const meLid = sock?.user?.lid ? jidNormalizedUser(sock.user.lid) : '';
   const meDigits = sessionPhoneDigits(sock);
 
-  if (meDigits) {
+  if (meDigits || meLid || mePn) {
     const sameAsSession =
       !configured ||
+      !meDigits ||
       configured === meDigits ||
       meDigits.endsWith(configured) ||
       configured.endsWith(meDigits);
 
-    if (!sameAsSession) {
+    if (meDigits && !sameAsSession) {
       console.warn(
         `[whatsapp] WHATSAPP_NUMBER (${configured}) difere da sessao pareada (${meDigits}). Usando a sessao.`
       );
     }
 
-    // Self-send: preferir JID da propria conta autenticada
+    // Self-send: LID primeiro; PN so como reserva
+    if (meLid) {
+      console.log(`[whatsapp] Destino self-send: ${meLid}${mePn ? ` (pn=${mePn})` : ''}`);
+      return meLid;
+    }
     if (mePn) {
-      console.log(`[whatsapp] Destino self-send: ${mePn}${meLid ? ` (lid=${meLid})` : ''}`);
+      console.log(`[whatsapp] Destino self-send: ${mePn} (sem lid na sessao)`);
       return mePn;
     }
   }
@@ -282,12 +287,12 @@ export async function sendBoletoAlert({ rule, email }) {
     try {
       await sock.sendMessage(jid, { text });
     } catch (err) {
-      // Fallback: algumas contas self-send so aceitam LID
-      const meLid = sock?.user?.lid ? jidNormalizedUser(sock.user.lid) : '';
-      if (meLid && meLid !== jid) {
-        console.warn(`[whatsapp] Envio PN falhou (${formatSendError(err)}); tentando LID ${meLid}`);
-        await sock.sendMessage(meLid, { text });
-        jid = meLid;
+      // Fallback: se LID falhar, tenta PN da sessao
+      const mePn = sock?.user?.id ? jidNormalizedUser(sock.user.id) : '';
+      if (mePn && mePn !== jid) {
+        console.warn(`[whatsapp] Envio LID falhou (${formatSendError(err)}); tentando PN ${mePn}`);
+        await sock.sendMessage(mePn, { text });
+        jid = mePn;
       } else {
         throw err;
       }
