@@ -47,10 +47,6 @@ export const config = {
     apiKey: process.env.CALLMEBOT_API_KEY || '',
     phone: (process.env.CALLMEBOT_PHONE || '').replace(/\D/g, ''),
   },
-  cron: {
-    schedule: process.env.CRON_SCHEDULE || '0 8 * * *',
-    timezone: process.env.TIMEZONE || 'America/Sao_Paulo',
-  },
   rulesPath: resolvePath(process.env.RULES_PATH, './config/rules.json'),
   lookbackDays: Number(process.env.LOOKBACK_DAYS || 2),
   downloadsDir: path.resolve(rootDir, 'downloads'),

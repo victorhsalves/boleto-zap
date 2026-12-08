@@ -6,8 +6,10 @@
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
-    "check": "node src/index.js --once",
-    "auth:whatsapp": "node src/whatsapp/sender.js --pair"
+    "check": "node src/index.js",
+    "auth:whatsapp": "node src/whatsapp/sender.js --pair",
+    "install:homelab": "npm ci --omit=dev --omit=optional",
+    "auth:whatsapp:deps": "npm i qrcode-terminal --no-save"
   },
   "engines": {
     "node": ">=18"
@@ -21,13 +23,14 @@
   ],
   "license": "MIT",
   "dependencies": {
+    "@googleapis/gmail": "^14.0.0",
     "@whiskeysockets/baileys": "^6.7.18",
     "dotenv": "^16.4.7",
-    "googleapis": "^144.0.0",
+    "google-auth-library": "^9.15.1",
     "imap": "^0.8.19",
-    "mailparser": "^3.7.2",
-    "node-cron": "^3.0.3",
-    "pino": "^9.6.0",
+    "mailparser": "^3.7.2"
+  },
+  "optionalDependencies": {
     "qrcode-terminal": "^0.12.0"
   }
 }

@@ -4,7 +4,7 @@ Monitora diariamente duas caixas de e-mail (Gmail via API OAuth2 somente leitura
 
 ## Requisitos
 
-- Windows com Node.js 18+
+- Node.js 18+
 - Conta Gmail com projeto no Google Cloud
 - Conta Outlook/Microsoft 365 com senha de aplicativo
 - Numero de WhatsApp para receber os alertas
@@ -16,6 +16,12 @@ cd C:\Users\victo\Projects\personal\BoletoZap
 npm install
 copy .env.example .env
 copy config\rules.example.json config\rules.json
+```
+
+Na homelab (disco limitado), prefira o install sem opcionais (pula `sharp` do Baileys e o QR no terminal):
+
+```bash
+npm run install:homelab
 ```
 
 Edite `.env` e `config\rules.json` com seus dados.
@@ -58,14 +64,14 @@ Copie de `.env.example`. Resumo do que cada grupo faz:
 | `CALLMEBOT_API_KEY` | Chave CallMeBot (so se habilitado) |
 | `CALLMEBOT_PHONE` | Telefone CallMeBot (so se habilitado) |
 
-### Agendamento e regras
+### Regras
 
 | Variavel | Padrao / notas |
 |----------|----------------|
-| `CRON_SCHEDULE` | `0 8 * * *` (todo dia as 08:00) |
-| `TIMEZONE` | `America/Sao_Paulo` |
 | `RULES_PATH` | `./config/rules.json` |
 | `LOOKBACK_DAYS` | `2` — quantos dias para tras buscar e-mails. Aumente (ex.: `15`) para testes com mensagens antigas |
+
+O app nao tem cron interno: agende no sistema (crontab/Task Scheduler) a execucao de `node src/index.js`.
 
 ## 1. Gmail (OAuth2, somente leitura)
 
@@ -142,13 +148,18 @@ O envio usa `@whiskeysockets/baileys` (WhatsApp Web nao oficial). Destino = `WHA
 
 ### Pareamento (primeira vez)
 
+Se instalou com `install:homelab`, instale o gerador de QR so para parear:
+
 ```powershell
+npm run auth:whatsapp:deps
 npm run auth:whatsapp
 ```
 
 1. Um QR Code aparece **no terminal** (escaneie la; print de ASCII costuma falhar).
 2. No celular: WhatsApp → **Aparelhos conectados > Conectar um aparelho**.
 3. A sessao e gravada em `auth_info_baileys/` (`creds.json` + chaves). Nas proximas execucoes nao pede QR, salvo logout.
+
+Alternativa: pareie em outro host e copie a pasta `auth_info_baileys/` para a homelab.
 
 `WHATSAPP_NUMBER` deve ser DDI+DDD+numero, so digitos, e **igual ao numero da conta que escaneou o QR** (self-send incluso). Numero errado pode logar "enviado" sem a mensagem aparecer no celular.
 
@@ -208,10 +219,10 @@ A busca do Gmail considera `LOOKBACK_DAYS` e prioriza mensagens com anexo ou ass
 
 ## Uso
 
-Verificacao unica (teste):
+Uma passagem (sobe, verifica e encerra):
 
 ```powershell
-npm run check
+npm start
 ```
 
 Pareamento WhatsApp:
@@ -220,13 +231,11 @@ Pareamento WhatsApp:
 npm run auth:whatsapp
 ```
 
-Agendador diario (padrao: 08:00, America/Sao_Paulo — veja `CRON_SCHEDULE` e `TIMEZONE`):
+Na homelab, agende no cron do sistema (exemplo):
 
-```powershell
-npm start
+```bash
+0 8 * * * cd /opt/boleto-zap && /usr/bin/node src/index.js >> /var/log/boletozap.log 2>&1
 ```
-
-Ao subir, o processo tambem executa uma checagem imediata e depois fica no cron.
 
 ## Estrutura
 
@@ -244,8 +253,6 @@ BoletoZap/
 │   ├── core/
 │   │   ├── matcher.js
 │   │   └── pipeline.js
-│   ├── scheduler/
-│   │   └── cron.js
 │   ├── whatsapp/
 │   │   └── sender.js
 │   ├── config.js
@@ -260,4 +267,4 @@ BoletoZap/
 
 - Baileys usa o protocolo nao oficial do WhatsApp Web; use com moderacao e apenas no seu proprio numero.
 - Mantenha `.env`, tokens OAuth e `auth_info_baileys/` fora de repositorios publicos (ja estao no `.gitignore`).
-- Em producao no Windows, considere rodar `npm start` como servico (nssm, Task Scheduler, etc.).
+- Perfil pensado para job diario via cron do host (baixo uso de RAM/disco), nao processo 24h.

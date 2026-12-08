@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { google } from 'googleapis';
+import { OAuth2Client } from 'google-auth-library';
+import { gmail as gmailApi } from '@googleapis/gmail';
 import { config } from '../config.js';
 
 const SCOPES = ['https://www.googleapis.com/auth/gmail.readonly'];
@@ -24,7 +25,7 @@ function loadOAuthClient() {
     );
   }
 
-  const oAuth2Client = new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+  const oAuth2Client = new OAuth2Client(clientId, clientSecret, redirectUri);
 
   if (config.gmail.refreshToken) {
     oAuth2Client.setCredentials({ refresh_token: config.gmail.refreshToken });
@@ -100,7 +101,7 @@ export async function fetchGmailEmails({ sinceDays = config.lookbackDays } = {})
   }
 
   const auth = loadOAuthClient();
-  const gmail = google.gmail({ version: 'v1', auth });
+  const gmail = gmailApi({ version: 'v1', auth });
   const after = Math.floor((Date.now() - sinceDays * 24 * 60 * 60 * 1000) / 1000);
   const q = `after:${after} has:attachment OR subject:(boleto OR fatura OR cobranca)`;
 

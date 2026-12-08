@@ -5,16 +5,43 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 import fs from 'fs';
 import path from 'path';
-import qrcode from 'qrcode-terminal';
-import pino from 'pino';
 import { config } from '../config.js';
 
 let sockPromise = null;
+
+/** Logger minimo aceito pelo Baileys (evita dependencia pino). */
+const silentLogger = {
+  level: 'silent',
+  child() {
+    return this;
+  },
+  trace() {},
+  debug() {},
+  info() {},
+  warn() {},
+  error() {},
+  fatal() {},
+};
 
 function jidFromNumber(number) {
   const digits = String(number || '').replace(/\D/g, '');
   if (!digits) throw new Error('WHATSAPP_NUMBER nao configurado no .env');
   return `${digits}@s.whatsapp.net`;
+}
+
+async function printQr(qr) {
+  try {
+    const qrcode = await import('qrcode-terminal');
+    const mod = qrcode.default || qrcode;
+    console.log('\n[whatsapp] Escaneie o QR Code abaixo com o WhatsApp do numero destino:\n');
+    mod.generate(qr, { small: true });
+  } catch {
+    console.log(
+      '\n[whatsapp] qrcode-terminal ausente. Instale para parear nesta maquina:\n' +
+        '  npm i qrcode-terminal\n' +
+        'Ou pareie em outro host e copie a pasta auth_info_baileys.\n'
+    );
+  }
 }
 
 /**
@@ -29,7 +56,7 @@ export async function getWhatsAppSocket() {
 
     const sock = makeWASocket({
       auth: state,
-      logger: pino({ level: 'silent' }),
+      logger: silentLogger,
       printQRInTerminal: false,
     });
 
@@ -44,8 +71,7 @@ export async function getWhatsAppSocket() {
         const { connection, lastDisconnect, qr } = update;
 
         if (qr) {
-          console.log('\n[whatsapp] Escaneie o QR Code abaixo com o WhatsApp do numero destino:\n');
-          qrcode.generate(qr, { small: true });
+          printQr(qr).catch(() => {});
         }
 
         if (connection === 'open') {
