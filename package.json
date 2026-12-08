@@ -26,7 +26,6 @@
     "@googleapis/gmail": "^14.0.0",
     "@whiskeysockets/baileys": "^6.7.18",
     "dotenv": "^16.4.7",
-    "google-auth-library": "^9.15.1",
     "imap": "^0.8.19",
     "mailparser": "^3.7.2"
   },

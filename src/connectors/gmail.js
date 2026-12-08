@@ -1,7 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { OAuth2Client } from 'google-auth-library';
-import { gmail as gmailApi } from '@googleapis/gmail';
+import { auth, gmail as gmailApi } from '@googleapis/gmail';
 import { config } from '../config.js';
 
 const SCOPES = ['https://www.googleapis.com/auth/gmail.readonly'];
@@ -25,7 +24,9 @@ function loadOAuthClient() {
     );
   }
 
-  const oAuth2Client = new OAuth2Client(clientId, clientSecret, redirectUri);
+  // Usar auth.OAuth2 do proprio @googleapis/gmail (AuthPlus).
+  // OAuth2Client solto do google-auth-library nao e aceito e gera 401 Login Required.
+  const oAuth2Client = new auth.OAuth2(clientId, clientSecret, redirectUri);
 
   if (config.gmail.refreshToken) {
     oAuth2Client.setCredentials({ refresh_token: config.gmail.refreshToken });
