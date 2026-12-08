@@ -1,6 +1,7 @@
 import makeWASocket, {
   DisconnectReason,
   delay,
+  fetchLatestBaileysVersion,
   useMultiFileAuthState,
 } from '@whiskeysockets/baileys';
 import fs from 'fs';
@@ -46,59 +47,136 @@ async function printQr(qr) {
 
 /**
  * Abre (ou reutiliza) a sessao Baileys. Na primeira vez, exibe QR no terminal.
+ * Busca a versao atual do WhatsApp Web — versao antiga causa 405 sem QR.
  */
 export async function getWhatsAppSocket() {
   if (sockPromise) return sockPromise;
 
-  sockPromise = (async () => {
-    fs.mkdirSync(config.whatsapp.sessionPath, { recursive: true });
-    const { state, saveCreds } = await useMultiFileAuthState(config.whatsapp.sessionPath);
-
-    const sock = makeWASocket({
-      auth: state,
-      logger: silentLogger,
-      printQRInTerminal: false,
-    });
-
-    sock.ev.on('creds.update', saveCreds);
-
-    await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        reject(new Error('Timeout aguardando conexao WhatsApp (QR / sessao)'));
-      }, 120000);
-
-      sock.ev.on('connection.update', (update) => {
-        const { connection, lastDisconnect, qr } = update;
-
-        if (qr) {
-          printQr(qr).catch(() => {});
-        }
-
-        if (connection === 'open') {
-          clearTimeout(timeout);
-          console.log('[whatsapp] Conectado');
-          resolve();
-        }
-
-        if (connection === 'close') {
-          const code = lastDisconnect?.error?.output?.statusCode;
-          const shouldReconnect = code !== DisconnectReason.loggedOut;
-          console.warn(`[whatsapp] Conexao fechada (code=${code}). reconnect=${shouldReconnect}`);
-          sockPromise = null;
-          if (shouldReconnect) {
-            // proxima chamada recria
-          } else {
-            clearTimeout(timeout);
-            reject(new Error('Sessao WhatsApp encerrada (logged out). Delete auth_info_baileys e pareie novamente.'));
-          }
-        }
-      });
-    });
-
-    return sock;
-  })();
+  sockPromise = connectWhatsApp().catch((err) => {
+    sockPromise = null;
+    throw err;
+  });
 
   return sockPromise;
+}
+
+async function connectWhatsApp() {
+  fs.mkdirSync(config.whatsapp.sessionPath, { recursive: true });
+
+  const { version, isLatest } = await fetchLatestBaileysVersion();
+  console.log(
+    `[whatsapp] Usando WA Web ${version.join('.')}${isLatest ? ' (latest)' : ''}`
+  );
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let attempts = 0;
+    const maxAttempts = 5;
+
+    const timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      sockPromise = null;
+      reject(new Error('Timeout aguardando conexao WhatsApp (QR / sessao)'));
+    }, 180000);
+
+    const start = async () => {
+      attempts += 1;
+      try {
+        const { state, saveCreds } = await useMultiFileAuthState(config.whatsapp.sessionPath);
+        const sock = makeWASocket({
+          auth: state,
+          version,
+          logger: silentLogger,
+          printQRInTerminal: false,
+        });
+
+        sock.ev.on('creds.update', saveCreds);
+
+        sock.ev.on('connection.update', (update) => {
+          const { connection, lastDisconnect, qr } = update;
+
+          if (qr) {
+            printQr(qr).catch(() => {});
+          }
+
+          if (connection === 'open') {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeout);
+            console.log('[whatsapp] Conectado');
+            resolve(sock);
+            return;
+          }
+
+          if (connection !== 'close') return;
+
+          const code = lastDisconnect?.error?.output?.statusCode;
+          const detail = lastDisconnect?.error?.message || '';
+          const loggedOut = code === DisconnectReason.loggedOut;
+          console.warn(
+            `[whatsapp] Conexao fechada (code=${code}). reconnect=${!loggedOut}${detail ? ` detail=${detail}` : ''}`
+          );
+
+          if (loggedOut) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeout);
+            sockPromise = null;
+            reject(
+              new Error(
+                'Sessao WhatsApp encerrada (logged out). Delete auth_info_baileys e pareie novamente.'
+              )
+            );
+            return;
+          }
+
+          if (settled) {
+            sockPromise = null;
+            return;
+          }
+
+          if (attempts >= maxAttempts) {
+            settled = true;
+            clearTimeout(timeout);
+            sockPromise = null;
+            reject(
+              new Error(
+                `Falha ao conectar WhatsApp apos ${maxAttempts} tentativas (ultimo code=${code}). ` +
+                  'Se for 405, atualize o Baileys ou confira a rede. Preferivel parear no PC e copiar auth_info_baileys.'
+              )
+            );
+            return;
+          }
+
+          console.log(`[whatsapp] Reconectando (${attempts}/${maxAttempts})...`);
+          setTimeout(() => {
+            start().catch((err) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timeout);
+              sockPromise = null;
+              reject(err);
+            });
+          }, 1500);
+        });
+      } catch (err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        sockPromise = null;
+        reject(err);
+      }
+    };
+
+    start().catch((err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      sockPromise = null;
+      reject(err);
+    });
+  });
 }
 
 async function sendViaCallMeBot(text) {
