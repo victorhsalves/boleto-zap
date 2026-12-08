@@ -2,6 +2,8 @@ import makeWASocket, {
   DisconnectReason,
   delay,
   fetchLatestBaileysVersion,
+  jidDecode,
+  jidNormalizedUser,
   useMultiFileAuthState,
 } from '@whiskeysockets/baileys';
 import fs from 'fs';
@@ -28,6 +30,61 @@ function jidFromNumber(number) {
   const digits = String(number || '').replace(/\D/g, '');
   if (!digits) throw new Error('WHATSAPP_NUMBER nao configurado no .env');
   return `${digits}@s.whatsapp.net`;
+}
+
+function sessionPhoneDigits(sock) {
+  const meId = sock?.user?.id;
+  if (!meId) return '';
+  return jidDecode(jidNormalizedUser(meId))?.user || '';
+}
+
+/**
+ * Destino do alerta. No self-send, usa o JID da sessao pareada
+ * (evita bad-request por numero/LID divergente do WHATSAPP_NUMBER).
+ */
+async function resolveDestinationJid(sock) {
+  const configured = String(config.whatsapp.number || '').replace(/\D/g, '');
+  const mePn = sock?.user?.id ? jidNormalizedUser(sock.user.id) : '';
+  const meLid = sock?.user?.lid ? jidNormalizedUser(sock.user.lid) : '';
+  const meDigits = sessionPhoneDigits(sock);
+
+  if (meDigits) {
+    const sameAsSession =
+      !configured ||
+      configured === meDigits ||
+      meDigits.endsWith(configured) ||
+      configured.endsWith(meDigits);
+
+    if (!sameAsSession) {
+      console.warn(
+        `[whatsapp] WHATSAPP_NUMBER (${configured}) difere da sessao pareada (${meDigits}). Usando a sessao.`
+      );
+    }
+
+    // Self-send: preferir JID da propria conta autenticada
+    if (mePn) {
+      console.log(`[whatsapp] Destino self-send: ${mePn}${meLid ? ` (lid=${meLid})` : ''}`);
+      return mePn;
+    }
+  }
+
+  const jid = jidFromNumber(configured);
+  try {
+    const checked = await sock.onWhatsApp(configured);
+    if (checked?.[0]?.exists && checked[0].jid) {
+      return jidNormalizedUser(checked[0].jid);
+    }
+  } catch (err) {
+    console.warn('[whatsapp] onWhatsApp falhou, usando JID montado:', err.message);
+  }
+  return jid;
+}
+
+function formatSendError(err) {
+  const bits = [err?.message || String(err)];
+  if (err?.output?.statusCode) bits.push(`status=${err.output.statusCode}`);
+  if (err?.data) bits.push(`data=${JSON.stringify(err.data)}`);
+  return bits.join(' | ');
 }
 
 async function printQr(qr) {
@@ -218,9 +275,23 @@ export async function sendBoletoAlert({ rule, email }) {
 
   try {
     const sock = await getWhatsAppSocket();
-    const jid = jidFromNumber(config.whatsapp.number);
+    // Pequena espera pos-open evita bad-request logo apos o handshake
+    await delay(1500);
+    let jid = await resolveDestinationJid(sock);
 
-    await sock.sendMessage(jid, { text });
+    try {
+      await sock.sendMessage(jid, { text });
+    } catch (err) {
+      // Fallback: algumas contas self-send so aceitam LID
+      const meLid = sock?.user?.lid ? jidNormalizedUser(sock.user.lid) : '';
+      if (meLid && meLid !== jid) {
+        console.warn(`[whatsapp] Envio PN falhou (${formatSendError(err)}); tentando LID ${meLid}`);
+        await sock.sendMessage(meLid, { text });
+        jid = meLid;
+      } else {
+        throw err;
+      }
+    }
     await delay(500);
 
     for (const att of email.attachments || []) {
@@ -237,10 +308,10 @@ export async function sendBoletoAlert({ rule, email }) {
       await delay(800);
     }
 
-    console.log(`[whatsapp] Alerta enviado para ${config.whatsapp.number} (${account})`);
+    console.log(`[whatsapp] Alerta enviado para ${jid} (${account})`);
     return true;
   } catch (err) {
-    console.error('[whatsapp] Falha no envio Baileys:', err.message);
+    console.error('[whatsapp] Falha no envio Baileys:', formatSendError(err));
     await sendViaCallMeBot(text);
     return false;
   }
