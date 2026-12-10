@@ -4,6 +4,7 @@ import { auth, gmail as gmailApi } from '@googleapis/gmail';
 import { config } from '../config.js';
 
 const SCOPES = ['https://www.googleapis.com/auth/gmail.readonly'];
+const METADATA_HEADERS = ['Subject', 'From', 'To', 'Cc', 'Date'];
 
 function loadOAuthClient() {
   let clientId = config.gmail.clientId;
@@ -92,8 +93,36 @@ async function downloadAttachment(gmail, messageId, part) {
   };
 }
 
+function getClient() {
+  const oAuth = loadOAuthClient();
+  return gmailApi({ version: 'v1', auth: oAuth });
+}
+
+async function listMessageIds(gmail, sinceDays) {
+  const after = Math.floor((Date.now() - sinceDays * 24 * 60 * 60 * 1000) / 1000);
+  const q = `after:${after}`;
+  const ids = [];
+  let pageToken;
+
+  do {
+    const list = await gmail.users.messages.list({
+      userId: config.gmail.user,
+      q,
+      maxResults: 100,
+      pageToken,
+    });
+    for (const item of list.data.messages || []) {
+      ids.push(item.id);
+    }
+    pageToken = list.data.nextPageToken || undefined;
+  } while (pageToken);
+
+  return ids;
+}
+
 /**
- * Busca e-mails recentes no Gmail e normaliza para o formato interno.
+ * Busca e-mails recentes no Gmail (somente lookback), com metadados para matching.
+ * Anexos sao baixados depois, so para e-mails que casarem com regra.
  */
 export async function fetchGmailEmails({ sinceDays = config.lookbackDays } = {}) {
   if (!config.gmail.enabled) {
@@ -101,54 +130,64 @@ export async function fetchGmailEmails({ sinceDays = config.lookbackDays } = {})
     return [];
   }
 
-  const auth = loadOAuthClient();
-  const gmail = gmailApi({ version: 'v1', auth });
-  const after = Math.floor((Date.now() - sinceDays * 24 * 60 * 60 * 1000) / 1000);
-  const q = `after:${after} has:attachment OR subject:(boleto OR fatura OR cobranca)`;
-
-  const list = await gmail.users.messages.list({
-    userId: config.gmail.user,
-    q,
-    maxResults: 50,
-  });
-
-  const messages = list.data.messages || [];
+  const gmail = getClient();
+  const ids = await listMessageIds(gmail, sinceDays);
   const emails = [];
 
-  for (const item of messages) {
-    const full = await gmail.users.messages.get({
+  for (const id of ids) {
+    const meta = await gmail.users.messages.get({
       userId: config.gmail.user,
-      id: item.id,
-      format: 'full',
+      id,
+      format: 'metadata',
+      metadataHeaders: METADATA_HEADERS,
     });
 
-    const headers = full.data.payload?.headers || [];
-    const attachmentParts = collectParts(full.data.payload).filter((p) => p.filename);
-    const attachments = [];
-
-    for (const part of attachmentParts) {
-      try {
-        attachments.push(await downloadAttachment(gmail, item.id, part));
-      } catch (err) {
-        console.warn(`[gmail] Falha ao baixar anexo de ${item.id}:`, err.message);
-      }
-    }
-
+    const headers = meta.data.payload?.headers || [];
     emails.push({
-      id: `gmail:${item.id}`,
+      id: `gmail:${id}`,
       source: 'gmail',
+      gmailId: id,
       subject: headerValue(headers, 'Subject'),
       from: headerValue(headers, 'From'),
       to: headerValue(headers, 'To'),
       cc: headerValue(headers, 'Cc'),
       date: headerValue(headers, 'Date'),
-      snippet: full.data.snippet || '',
-      attachments,
+      snippet: meta.data.snippet || '',
+      attachments: [],
     });
   }
 
-  console.log(`[gmail] ${emails.length} mensagem(ns) lida(s)`);
+  console.log(`[gmail] ${emails.length} mensagem(ns) no lookback`);
   return emails;
+}
+
+/**
+ * Baixa anexos de um e-mail Gmail ja selecionado por regra.
+ */
+export async function loadGmailAttachments(email) {
+  if (!email || email.source !== 'gmail' || !email.gmailId) return email;
+
+  const gmail = getClient();
+  const full = await gmail.users.messages.get({
+    userId: config.gmail.user,
+    id: email.gmailId,
+    format: 'full',
+  });
+
+  const attachmentParts = collectParts(full.data.payload).filter((p) => p.filename);
+  const attachments = [];
+
+  for (const part of attachmentParts) {
+    try {
+      attachments.push(await downloadAttachment(gmail, email.gmailId, part));
+    } catch (err) {
+      console.warn(`[gmail] Falha ao baixar anexo de ${email.gmailId}:`, err.message);
+    }
+  }
+
+  email.attachments = attachments;
+  email.snippet = full.data.snippet || email.snippet || '';
+  return email;
 }
 
 export { SCOPES };

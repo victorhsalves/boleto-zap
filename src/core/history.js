@@ -21,7 +21,8 @@ function writeJson(filePath, data) {
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
 }
 
-function summarizeEmail(email, matchInfo = null) {
+function summarizeEmail(email, matchInfo, { alreadyProcessed = false } = {}) {
+  const processed = Boolean(alreadyProcessed);
   return {
     id: email.id,
     source: email.source || '',
@@ -29,7 +30,9 @@ function summarizeEmail(email, matchInfo = null) {
     from: email.from || '',
     to: email.to || '',
     date: email.date || '',
-    matched: Boolean(matchInfo),
+    matched: true,
+    alreadyProcessed: processed,
+    processed,
     accountName: matchInfo?.rule?.accountName || null,
     attachments: (email.attachments || []).map((a) => a.filename || path.basename(a.path || '')),
   };
@@ -64,28 +67,34 @@ export function recordError({ source = 'system', message, detail = null }) {
 }
 
 /**
- * Persiste o resultado de uma execucao (sucesso ou falha parcial).
+ * Persiste o resultado de uma execucao.
+ * `ruleMatches` = todos que casaram com regra (listados no painel).
+ * `newMatches` = subset ainda nao processado (enviados nesta rodada).
  */
 export function recordRun({
   trigger = 'manual',
   startedAt,
   finishedAt = new Date().toISOString(),
-  emails = [],
-  matches = [],
+  ruleMatches = [],
+  newMatches = [],
+  fetchedCount = 0,
   errors = [],
   status = 'ok',
 }) {
-  const matchById = new Map(matches.map((item) => [item.email.id, item]));
+  const newIds = new Set(newMatches.map((item) => item.email.id));
   const run = {
     id: `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
     trigger,
     startedAt: startedAt || finishedAt,
     finishedAt,
     status,
-    scanned: emails.length,
-    matched: matches.length,
+    fetched: fetchedCount,
+    scanned: ruleMatches.length,
+    matched: newMatches.length,
     errorCount: errors.length,
-    emails: emails.map((email) => summarizeEmail(email, matchById.get(email.id) || null)),
+    emails: ruleMatches.map((item) =>
+      summarizeEmail(item.email, item, { alreadyProcessed: !newIds.has(item.email.id) })
+    ),
     errors,
   };
 

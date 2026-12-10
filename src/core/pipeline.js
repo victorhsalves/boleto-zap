@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { config, loadRules, ensureDirs } from '../config.js';
-import { fetchGmailEmails } from '../connectors/gmail.js';
+import { fetchGmailEmails, loadGmailAttachments } from '../connectors/gmail.js';
 import { fetchOutlookEmails } from '../connectors/outlook.js';
 import { matchEmails } from './matcher.js';
 import { sendBoletoAlert } from '../whatsapp/sender.js';
@@ -27,6 +27,13 @@ function saveProcessed(ids) {
   fs.writeFileSync(STATE_PATH, JSON.stringify({ ids: list }, null, 2));
 }
 
+async function hydrateAttachments(email) {
+  if (email.source === 'gmail') {
+    return loadGmailAttachments(email);
+  }
+  return email;
+}
+
 export function isCheckRunning() {
   return Boolean(running);
 }
@@ -46,8 +53,9 @@ export async function runDailyCheck({ trigger = 'manual' } = {}) {
     ensureDirs();
     const startedAt = new Date().toISOString();
     const runErrors = [];
-    let emails = [];
-    let matches = [];
+    let fetched = [];
+    let ruleMatches = [];
+    let newMatches = [];
 
     try {
       const rules = loadRules();
@@ -63,7 +71,7 @@ export async function runDailyCheck({ trigger = 'manual' } = {}) {
       for (let i = 0; i < batches.length; i += 1) {
         const result = batches[i];
         if (result.status === 'fulfilled') {
-          emails.push(...result.value);
+          fetched.push(...result.value);
         } else {
           const message = result.reason?.message || String(result.reason);
           console.error('[pipeline] Conector falhou:', message);
@@ -71,11 +79,15 @@ export async function runDailyCheck({ trigger = 'manual' } = {}) {
         }
       }
 
-      matches = matchEmails(emails, rules).filter(({ email }) => !processed.has(email.id));
-      console.log(`[pipeline] ${matches.length} e-mail(ns) novos com match`);
+      ruleMatches = matchEmails(fetched, rules);
+      newMatches = ruleMatches.filter(({ email }) => !processed.has(email.id));
+      console.log(
+        `[pipeline] ${fetched.length} no lookback · ${ruleMatches.length} com regra · ${newMatches.length} novo(s)`
+      );
 
-      for (const item of matches) {
+      for (const item of newMatches) {
         try {
+          await hydrateAttachments(item.email);
           const ok = await sendBoletoAlert(item);
           processed.add(item.email.id);
           if (!ok) {
@@ -101,15 +113,17 @@ export async function runDailyCheck({ trigger = 'manual' } = {}) {
       const run = recordRun({
         trigger,
         startedAt,
-        emails,
-        matches,
+        ruleMatches,
+        newMatches,
+        fetchedCount: fetched.length,
         errors: runErrors,
         status: runErrors.length ? 'partial' : 'ok',
       });
 
       return {
-        scanned: emails.length,
-        matched: matches.length,
+        fetched: fetched.length,
+        scanned: ruleMatches.length,
+        matched: newMatches.length,
         runId: run.id,
         status: run.status,
       };
@@ -117,8 +131,9 @@ export async function runDailyCheck({ trigger = 'manual' } = {}) {
       recordRun({
         trigger,
         startedAt,
-        emails,
-        matches,
+        ruleMatches,
+        newMatches,
+        fetchedCount: fetched.length,
         errors: [
           ...runErrors,
           { source: 'pipeline', message: err.message || String(err) },

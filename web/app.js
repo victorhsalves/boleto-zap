@@ -121,8 +121,9 @@ function renderRuns(runs) {
       </div>
       <div class="row-meta">
         <span>${triggerLabel(run.trigger)}</span>
-        <span>${run.scanned || 0} coletado(s)</span>
-        <span>${run.matched || 0} match(es)</span>
+        <span>${run.scanned || 0} com regra</span>
+        <span class="badge new">${run.matched || 0} novo(s)</span>
+        <span class="badge processed">${Math.max((run.scanned || 0) - (run.matched || 0), 0)} processado(s)</span>
       </div>
     `;
     btn.addEventListener('click', () => openRun(run.id));
@@ -163,26 +164,35 @@ function escapeHtml(value) {
 async function openRun(id) {
   const { run } = await api(`/api/runs/${encodeURIComponent(id)}`);
   modalTitle.textContent = fmtDate(run.finishedAt || run.startedAt);
-  modalMeta.textContent = `${triggerLabel(run.trigger)} · ${run.scanned || 0} e-mail(s) · ${run.matched || 0} match(es)`;
+  modalMeta.textContent = `${triggerLabel(run.trigger)} · ${run.scanned || 0} com regra · ${run.matched || 0} novo(s)`;
 
   const emails = run.emails || [];
   if (!emails.length) {
-    modalEmails.innerHTML = '<p class="empty">Nenhum e-mail coletado nesta execucao.</p>';
+    modalEmails.innerHTML = '<p class="empty">Nenhum e-mail com regra nesta execucao.</p>';
   } else {
-    modalEmails.innerHTML = emails.map((email) => `
-      <article class="email-card">
-        <strong>${escapeHtml(email.subject)}</strong>
+    modalEmails.innerHTML = emails.map((email) => {
+      const processed = Boolean(email.alreadyProcessed || email.processed);
+      return `
+      <article class="email-card ${processed ? 'is-processed' : 'is-new'}">
+        <div class="row-title">
+          <strong>${escapeHtml(email.subject)}</strong>
+          <span class="email-flag ${processed ? 'processed' : 'new'}">
+            ${processed ? 'Processado' : 'Nao processado'}
+          </span>
+        </div>
         <p>De: ${escapeHtml(email.from || '-')}</p>
         <p>Para: ${escapeHtml(email.to || '-')}</p>
         <p>Data: ${escapeHtml(email.date || '-')}</p>
         <p>
-          ${email.matched
-            ? `<span class="badge ok">Match${email.accountName ? `: ${escapeHtml(email.accountName)}` : ''}</span>`
-            : '<span class="badge">Sem match</span>'}
+          <span class="badge ${processed ? 'processed' : 'new'}">
+            ${processed ? 'Ja processado' : 'Novo nesta execucao'}
+          </span>
+          ${email.accountName ? `<span class="badge ok">${escapeHtml(email.accountName)}</span>` : ''}
           ${email.attachments?.length ? `<span class="badge">${email.attachments.length} anexo(s)</span>` : ''}
         </p>
       </article>
-    `).join('');
+    `;
+    }).join('');
   }
 
   if (typeof modal.showModal === 'function') modal.showModal();
@@ -238,7 +248,9 @@ btnRun.addEventListener('click', async () => {
   btnRun.textContent = 'Coletando...';
   try {
     const data = await api('/api/run', { method: 'POST', body: '{}' });
-    showToast(`Coleta concluida · ${data.result?.scanned || 0} e-mail(s)`);
+    showToast(
+      `Coleta concluida · ${data.result?.scanned || 0} com regra · ${data.result?.matched || 0} novo(s)`
+    );
     await refreshAll();
   } catch (err) {
     showToast(err.message || 'Falha na coleta');
