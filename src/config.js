@@ -48,7 +48,7 @@ export const config = {
     phone: (process.env.CALLMEBOT_PHONE || '').replace(/\D/g, ''),
   },
   rulesPath: resolvePath(process.env.RULES_PATH, './config/rules.json'),
-  lookbackDays: Number(process.env.LOOKBACK_DAYS || 2),
+  lookbackDays: Number(process.env.LOOKBACK_DAYS || 1),
   downloadsDir: path.resolve(rootDir, 'downloads'),
   web: {
     port: Number(process.env.WEB_PORT || 8787),
