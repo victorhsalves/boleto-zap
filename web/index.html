@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BoletoZap</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg"></div>
+
+  <section id="login-view" class="login-view hidden">
+    <form id="login-form" class="login-card" autocomplete="on">
+      <p class="brand">BoletoZap</p>
+      <h1>Entrar</h1>
+      <p class="muted">Acompanhe coletas e erros do monitor de boletos.</p>
+      <label>
+        Usuario
+        <input id="login-user" name="username" type="text" required autocomplete="username" />
+      </label>
+      <label>
+        Senha
+        <input id="login-pass" name="password" type="password" required autocomplete="current-password" />
+      </label>
+      <p id="login-error" class="form-error" hidden></p>
+      <button type="submit" class="btn primary full">Acessar</button>
+    </form>
+  </section>
+
+  <div id="app-view" class="app hidden">
+    <header class="top">
+      <div>
+        <p class="brand">BoletoZap</p>
+        <p id="hello" class="muted small"></p>
+      </div>
+      <div class="top-actions">
+        <button id="btn-run" class="btn primary" type="button">Coletar agora</button>
+        <button id="btn-logout" class="btn ghost" type="button">Sair</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="runs" type="button">Execucoes</button>
+      <button class="tab" data-tab="errors" type="button">Erros</button>
+      <button class="tab" data-tab="settings" type="button">Configuracao</button>
+    </nav>
+
+    <main>
+      <section id="tab-runs" class="panel">
+        <div class="panel-head">
+          <h2>Ultimas execucoes</h2>
+          <p class="muted">Toque em uma linha para ver os e-mails coletados.</p>
+        </div>
+        <div id="runs-list" class="list"></div>
+        <p id="runs-empty" class="empty hidden">Nenhuma execucao registrada ainda.</p>
+      </section>
+
+      <section id="tab-errors" class="panel hidden">
+        <div class="panel-head">
+          <h2>Ultimos erros</h2>
+          <p class="muted">Falhas de conectores, envio e pipeline.</p>
+        </div>
+        <div id="errors-list" class="list"></div>
+        <p id="errors-empty" class="empty hidden">Nenhum erro registrado.</p>
+      </section>
+
+      <section id="tab-settings" class="panel hidden">
+        <div class="panel-head">
+          <h2>Configuracao</h2>
+          <p class="muted">
+            Usuario em <code>config/web-auth.json</code> (editavel no arquivo).
+            Senha pode ser trocada aqui.
+          </p>
+        </div>
+        <form id="password-form" class="settings-card">
+          <p class="settings-user">Usuario atual: <strong id="settings-user">-</strong></p>
+          <label>
+            Senha atual
+            <input id="pass-current" type="password" required autocomplete="current-password" />
+          </label>
+          <label>
+            Nova senha
+            <input id="pass-new" type="password" required minlength="4" autocomplete="new-password" />
+          </label>
+          <label>
+            Confirmar nova senha
+            <input id="pass-confirm" type="password" required minlength="4" autocomplete="new-password" />
+          </label>
+          <p id="settings-msg" class="form-error" hidden></p>
+          <button type="submit" class="btn primary">Salvar senha</button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <dialog id="run-modal" class="modal">
+    <form method="dialog" class="modal-card">
+      <header class="modal-head">
+        <div>
+          <h3 id="modal-title">Execucao</h3>
+          <p id="modal-meta" class="muted small"></p>
+        </div>
+        <button value="cancel" class="btn ghost" type="submit">Fechar</button>
+      </header>
+      <div id="modal-emails" class="modal-body"></div>
+    </form>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

@@ -50,6 +50,10 @@ export const config = {
   rulesPath: resolvePath(process.env.RULES_PATH, './config/rules.json'),
   lookbackDays: Number(process.env.LOOKBACK_DAYS || 2),
   downloadsDir: path.resolve(rootDir, 'downloads'),
+  web: {
+    port: Number(process.env.WEB_PORT || 8787),
+    authPath: resolvePath(process.env.WEB_AUTH_PATH, './config/web-auth.json'),
+  },
 };
 
 export function loadRules() {

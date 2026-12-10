@@ -29,6 +29,9 @@ yarn-error.log*
 # Regras locais (use rules.example.json como modelo)
 config/rules.json
 
+# Auth do painel web (use web-auth.example.json como modelo)
+config/web-auth.json
+
 # Sistema / IDE
 .DS_Store
 Thumbs.db

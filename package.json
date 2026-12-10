@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
-    "check": "node src/index.js",
+    "check": "node src/index.js --once",
+    "web": "node src/index.js --web",
     "auth:whatsapp": "node src/whatsapp/sender.js --pair",
     "install:homelab": "npm ci --omit=dev --omit=optional",
     "auth:whatsapp:deps": "npm i qrcode-terminal --no-save"
