@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>BoletoZap</title>
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" href="/logo-192.png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="/logo-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -14,7 +17,10 @@
 
   <section id="login-view" class="login-view hidden">
     <form id="login-form" class="login-card" autocomplete="on">
-      <p class="brand">BoletoZap</p>
+      <div class="brand-lockup">
+        <img class="brand-logo" src="/logo.png" alt="BoletoZap" width="48" height="48" />
+        <p class="brand">BoletoZap</p>
+      </div>
       <h1>Entrar</h1>
       <p class="muted">Acompanhe coletas e erros do monitor de boletos.</p>
       <label>
@@ -33,7 +39,10 @@
   <div id="app-view" class="app hidden">
     <header class="top">
       <div>
-        <p class="brand">BoletoZap</p>
+        <div class="brand-lockup">
+          <img class="brand-logo" src="/logo.png" alt="" width="36" height="36" />
+          <p class="brand">BoletoZap</p>
+        </div>
         <p id="hello" class="muted small"></p>
       </div>
       <div class="top-actions">

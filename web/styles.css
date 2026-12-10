@@ -40,6 +40,26 @@ body {
 
 .hidden { display: none !important; }
 
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.brand-logo {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.7rem;
+  object-fit: cover;
+  flex: 0 0 auto;
+  box-shadow: 0 6px 16px rgba(15, 122, 108, 0.18);
+}
+
+.login-card .brand-logo {
+  width: 3rem;
+  height: 3rem;
+}
+
 .brand {
   margin: 0;
   font-weight: 700;
